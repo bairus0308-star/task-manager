@@ -1,15 +1,16 @@
 <!doctype html>
 <html lang="en">
 <head>
-<meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Task Manager</title>
-<style>
-  body { font-family: system-ui, sans-serif; max-width: 32rem; margin: 2rem auto; padding: 0 1rem; }
-  form { display: flex; gap: .5rem; }
-  input { flex: 1; }
-  input, button { font: inherit; padding: .5rem; }
-</style>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Task Manager</title>
+  <style>
+    body { font-family: system-ui, sans-serif; max-width: 32rem; margin: 2rem auto; padding: 0 1rem; }
+    form { display: flex; gap: .5rem; }
+    #title { flex: 1; }
+    input, button { font: inherit; padding: .5rem; }
+    li { margin: .5rem 0; }
+  </style>
 </head>
 <body>
 <h1>Task Manager</h1>
@@ -20,35 +21,62 @@
 <p id="message" role="status"></p>
 <ul id="list"></ul>
 <script>
-const list = document.getElementById('list');
-const message = document.getElementById('message');
-const input = document.getElementById('title');
+  const list = document.getElementById('list');
+  const message = document.getElementById('message');
+  const input = document.getElementById('title');
 
-async function load() {
-  const response = await fetch('/api/tasks');
-  if (!response.ok) { message.textContent = 'Could not load tasks. Reload the page.'; return; }
-  const tasks = await response.json();
-  list.replaceChildren(...tasks.map(task => {
+  // Get all tasks from the API and show them
+  async function load() {
+    const response = await fetch('/api/tasks');
+    if (!response.ok) { message.textContent = 'Could not load tasks. Reload the page.'; return; }
+    const tasks = await response.json();
+    list.replaceChildren(...tasks.map(showTask));
+  }
+
+  // Build one list item: checkbox, title and Delete button
+  function showTask(task) {
     const item = document.createElement('li');
-    item.textContent = task.title;
+
+    const box = document.createElement('input');
+    box.type = 'checkbox';
+    box.checked = task.done;
+    box.addEventListener('change', () =>
+            change(task.id, 'PUT', { title: task.title, done: box.checked }));
+
+    const remove = document.createElement('button');
+    remove.textContent = 'Delete';
+    remove.addEventListener('click', () => change(task.id, 'DELETE'));
+
+    item.append(box, ' ' + task.title + ' ', remove);
     return item;
-  }));
-}
+  }
 
-document.getElementById('form').addEventListener('submit', async event => {
-  event.preventDefault();
-  const response = await fetch('/api/tasks', {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ title: input.value })
+  // Update or delete one task, then reload the list
+  async function change(id, method, body) {
+    const response = await fetch('/api/tasks/' + id, {
+      method: method,
+      headers: { 'Content-Type': 'application/json' },
+      body: body ? JSON.stringify(body) : undefined
+    });
+    message.textContent = response.ok ? '' : 'Could not save the change. Try again.';
+    load();
+  }
+
+  // Add a new task
+  document.getElementById('form').addEventListener('submit', async event => {
+    event.preventDefault();
+    const response = await fetch('/api/tasks', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ title: input.value })
+    });
+    if (!response.ok) { message.textContent = 'Could not add the task. Enter a title.'; return; }
+    message.textContent = '';
+    input.value = '';
+    load();
   });
-  if (!response.ok) { message.textContent = 'Could not add the task. Enter a title.'; return; }
-  message.textContent = '';
-  input.value = '';
-  load();
-});
 
-load();
+  load();
 </script>
 </body>
 </html>
