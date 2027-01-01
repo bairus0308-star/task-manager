@@ -1,0 +1,54 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Task Manager</title>
+<style>
+  body { font-family: system-ui, sans-serif; max-width: 32rem; margin: 2rem auto; padding: 0 1rem; }
+  form { display: flex; gap: .5rem; }
+  input { flex: 1; }
+  input, button { font: inherit; padding: .5rem; }
+</style>
+</head>
+<body>
+<h1>Task Manager</h1>
+<form id="form">
+  <input id="title" aria-label="Task title" placeholder="What needs doing?" required maxlength="200">
+  <button>Add task</button>
+</form>
+<p id="message" role="status"></p>
+<ul id="list"></ul>
+<script>
+const list = document.getElementById('list');
+const message = document.getElementById('message');
+const input = document.getElementById('title');
+
+async function load() {
+  const response = await fetch('/api/tasks');
+  if (!response.ok) { message.textContent = 'Could not load tasks. Reload the page.'; return; }
+  const tasks = await response.json();
+  list.replaceChildren(...tasks.map(task => {
+    const item = document.createElement('li');
+    item.textContent = task.title;
+    return item;
+  }));
+}
+
+document.getElementById('form').addEventListener('submit', async event => {
+  event.preventDefault();
+  const response = await fetch('/api/tasks', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ title: input.value })
+  });
+  if (!response.ok) { message.textContent = 'Could not add the task. Enter a title.'; return; }
+  message.textContent = '';
+  input.value = '';
+  load();
+});
+
+load();
+</script>
+</body>
+</html>
